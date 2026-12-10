@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from error_translator.core import compiled_rules, load_rules, translate_error
@@ -619,3 +621,45 @@ def test_extract_error_line_helper_unit_tests():
     assert extract_error_line("   \n  ") == ""
     assert extract_error_line("KeyError: 'x'") == "KeyError: 'x'"
     assert extract_error_line("  KeyError: 'x'  ") == "KeyError: 'x'"
+
+
+def test_custom_rule_paths(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("ERROR_TRANSLATOR_RULES", raising=False)
+    message = "NameError: name 'x' is not defined"
+    builtin = translate_error(message)
+    unrelated = "ZeroDivisionError: division by zero"
+    other = translate_error(unrelated)
+    for path in ("first.json", str(tmp_path / "second.json")):
+        rule = {"pattern": "NameError:", "explanation": path, "fix": "custom fix"}
+        (tmp_path / path).write_text(json.dumps({"rules": [rule, dict(rule, explanation="later")]}))
+        monkeypatch.setenv("ERROR_TRANSLATOR_RULES", path)
+        assert translate_error(message)["explanation"] == path
+        assert translate_error(unrelated) == other
+        assert (
+            translate_error("UnknownError: unknown")["explanation"]
+            == load_rules()["default"]["explanation"]
+        )
+    monkeypatch.delenv("ERROR_TRANSLATOR_RULES")
+    assert translate_error(message) == builtin
+
+
+@pytest.mark.parametrize(
+    ("contents", "detail"),
+    [
+        (None, ""),
+        ("invalid json", ""),
+        ("{}", "rules"),
+        ('{"rules":[{}]}', "rule 1"),
+        ('{"rules":[{"pattern":"[","fix":"fix","explanation":"explain"}]}', "rule 1"),
+    ],
+)
+def test_invalid_custom_rules(tmp_path, monkeypatch, contents, detail):
+    path = tmp_path / "invalid.json"
+    if contents is not None:
+        path.write_text(contents)
+    monkeypatch.setenv("ERROR_TRANSLATOR_RULES", str(path))
+    with pytest.raises(ValueError) as error:
+        translate_error("ValueError: invalid")
+    assert str(path) in str(error.value)
+    assert detail in str(error.value)

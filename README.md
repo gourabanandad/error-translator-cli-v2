@@ -199,6 +199,30 @@ explain-error --json "KeyError: 'auth_token'" | jq -r .fix
 
 ---
 
+## Custom translation rules
+
+Save a file such as `rules.json` with a `rules` array:
+
+```json
+{
+  "rules": [
+    {
+      "pattern": "ValueError: unknown region '(.*)'",
+      "explanation": "The region '{0}' is unavailable.",
+      "fix": "Choose a region from the configuration file."
+    }
+  ]
+}
+```
+
+```sh
+ERROR_TRANSLATOR_RULES=./rules.json explain-error "ValueError: unknown region 'west'"
+```
+
+Use an absolute path or a path relative to the working directory. Custom rules
+match in file order before the bundled rules. If nothing matches, the bundled
+default applies. Restart the process to pick up edits to a loaded file.
+
 ## CLI Reference
 
 ```text
