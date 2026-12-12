@@ -22,7 +22,7 @@ def custom_exc(shell, etype, evalue, tb, tb_offset=None):
         # 2. Extract raw traceback text
         try:
             if AutoFormattedTB:
-                tb_formatter = AutoFormattedTB(mode="Plain", theme_name="NoColor")
+                tb_formatter = AutoFormattedTB(mode="Plain", theme_name="nocolor")
                 raw_traceback = tb_formatter.text(etype, evalue, tb)
             else:
                 raw_traceback = "".join(traceback.format_exception(etype, evalue, tb))

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "error-translator-cli-v2"
-version = "3.1.4"
+version = "3.1.5"
 description = "Offline Python traceback translator and error explainer CLI that converts exceptions into clear explanations and actionable fixes."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -75,7 +75,7 @@ explain-error = "error_translator.cli:main"
 [project.optional-dependencies]
 server = ["fastapi>=0.110", "pydantic>=2.6", "uvicorn>=0.29"]
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.7", "pymdown-extensions>=10.0"]
-dev = ["pytest>=8.0", "build>=1.2", "twine>=5.0", "pytest-cov>=7.1.0", "httpx"]
+dev = ["pytest>=8.0", "build>=1.2", "twine>=5.0", "pytest-cov>=7.1.0", "httpx", "httpx2"]
 jupyter = ["ipython>=7.0.0"]
 
 [tool.setuptools.packages.find]

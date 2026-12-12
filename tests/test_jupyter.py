@@ -24,7 +24,7 @@ def test_custom_exc(mock_auto_tb, mock_translate, capsys):
 
     custom_exc(mock_shell, Exception, mock_evalue, mock_tb)
 
-    mock_auto_tb.assert_called_once_with(mode="Plain", theme_name="NoColor")
+    mock_auto_tb.assert_called_once_with(mode="Plain", theme_name="nocolor")
     mock_tb_instance.text.assert_called_once_with(Exception, mock_evalue, mock_tb)
     mock_translate.assert_called_once_with("raw traceback text")
 
