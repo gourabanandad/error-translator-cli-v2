@@ -7,6 +7,8 @@ This module is responsible for:
 3. Delegating to AST handlers for deep, code-specific insights.
 """
 
+import os
+
 from .ast.ast_handlers import AST_REGISTRY
 from .parser import extract_code_context, extract_error_line, extract_location
 from .rules import compiled_rules, load_rules
@@ -34,8 +36,10 @@ def translate_error(traceback_text: str) -> dict:
               and the matched error line.
     """
     # Load configuration rules and pre-compiled regex patterns
-    data = load_rules()
-    rules = compiled_rules()
+    configured = os.environ.get("ERROR_TRANSLATOR_RULES")
+    path = os.path.abspath(configured) if configured else None
+    data = load_rules(path)
+    rules = compiled_rules(path)
     default_error = data["default"]
 
     # Extract non-empty lines from the traceback

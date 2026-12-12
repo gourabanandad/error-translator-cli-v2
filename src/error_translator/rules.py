@@ -6,11 +6,11 @@ Responsible for loading and compiling regex-based error translation rules.
 import json
 import os
 import re
-from functools import lru_cache
+from functools import cache
 
 
-@lru_cache(maxsize=1)
-def load_rules():
+@cache
+def load_rules(path=None):
     """
     Load the error translation rules from the 'rules.json' file.
     The rules dictate how Python tracebacks map to human-readable explanations.
@@ -23,11 +23,35 @@ def load_rules():
     json_path = os.path.join(current_dir, "rules.json")
 
     with open(json_path, encoding="utf-8") as file:
-        return json.load(file)
+        data = json.load(file)
+
+    if path is None:
+        return data
+
+    try:
+        with open(path, encoding="utf-8") as file:
+            custom = json.load(file)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+
+    if not isinstance(custom, dict) or not isinstance(custom.get("rules"), list):
+        raise ValueError(f"{path}: expected a rules array")
+
+    for position, rule in enumerate(custom["rules"], start=1):
+        for field in ("pattern", "explanation", "fix"):
+            if not isinstance(rule, dict) or not isinstance(rule.get(field), str):
+                raise ValueError(f"{path}: rule {position} requires a string {field}")
+        try:
+            re.compile(rule["pattern"])
+        except (re.error, OverflowError) as exc:
+            raise ValueError(f"{path}: rule {position}: {exc}") from exc
+
+    data["rules"] = custom["rules"] + data["rules"]
+    return data
 
 
-@lru_cache(maxsize=1)
-def compiled_rules():
+@cache
+def compiled_rules(path=None):
     """
     Pre-compile the regular expressions for each rule defined in 'rules.json'.
     Compiling regex patterns once avoids redundant compilation during every
@@ -36,7 +60,7 @@ def compiled_rules():
     Returns:
         list of tuples: Each tuple is (compiled_regex, rule_dict).
     """
-    data = load_rules()
+    data = load_rules(path)
     compiled = []
     for rule in data["rules"]:
         compiled.append((re.compile(rule["pattern"]), rule))
