@@ -37,10 +37,6 @@ def custom_exc(shell, etype, evalue, tb, tb_offset=None):
         detected_error = translation.get("matched_error", "Unknown error")
         ast_insight = translation.get("ast_insight")
 
-        # Print summary to stdout
-        print(f"Error: {explanation}")
-        print(f"Fix: {fix}")
-
         # Build Markdown diagnostic panel for notebook UI
         md_text = "---\n"
         md_text += "### Error Translator Diagnostic\n\n"
@@ -56,7 +52,8 @@ def custom_exc(shell, etype, evalue, tb, tb_offset=None):
         try:
             display(Markdown(md_text))
         except NameError:
-            pass
+            print(f"Error: {explanation}")
+            print(f"Fix: {fix}")
     except Exception:
         pass
 
