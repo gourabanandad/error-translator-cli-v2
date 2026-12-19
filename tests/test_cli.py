@@ -1,3 +1,5 @@
+import io
+import json
 import sys
 
 import pytest
@@ -19,8 +21,6 @@ def test_raw_traceback_argument_shows_explanation_and_translation(capsys, monkey
 
 
 def test_raw_traceback_argument_with_json_flag_emits_json(capsys, monkeypatch):
-    import json
-
     from error_translator.cli import main
 
     monkeypatch.setattr(
@@ -270,8 +270,6 @@ def test_direct_path_forwards_args(capsys, monkeypatch, tmp_path):
 
 
 def test_cli_flags_are_still_parsed_for_ourselves(capsys, monkeypatch, tmp_path):
-    import json
-
     from error_translator.cli import main
 
     script = tmp_path / "crash.py"
@@ -330,8 +328,6 @@ def test_crashing_child_with_args_still_translated(capsys, monkeypatch, tmp_path
 
 
 def test_interactive_session_json(capsys, monkeypatch):
-    import json
-
     from error_translator.cli import run_interactive_session
 
     inputs = ["ZeroDivisionError: division by zero", EOFError, EOFError]
@@ -545,3 +541,104 @@ def test_colored_output_preserved_when_no_color_flag_absent(capsys, monkeypatch)
     main()
 
     assert console.no_color is False
+
+
+def test_output_matches_piped_json(monkeypatch, capsys, tmp_path):
+    from error_translator.cli import main
+
+    error = "ZeroDivisionError: division by zero\n"
+    destination = tmp_path / "result.json"
+    monkeypatch.setattr(sys, "stdin", io.StringIO(error))
+    monkeypatch.setattr(sys, "argv", ["explain-error", "--json"])
+    main()
+    expected = json.loads(capsys.readouterr().out)
+
+    monkeypatch.setattr(sys, "stdin", io.StringIO(error))
+    monkeypatch.setattr(sys, "argv", ["explain-error", "--output", str(destination)])
+    main()
+    assert capsys.readouterr().out == ""
+    assert json.loads(destination.read_text(encoding="utf-8")) == expected
+
+
+@pytest.mark.parametrize("source", ["raw", "-", "file"])
+def test_output_replaces_file_with_unicode_json(source, monkeypatch, capsys, tmp_path):
+    from error_translator.cli import main
+
+    error = "KeyError: 'café'"
+    destination = tmp_path / "result.json"
+    destination.write_text("old content" * 100, encoding="utf-8")
+    traceback = tmp_path / "error.log"
+    traceback.write_text(error, encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", io.StringIO(error))
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    args = {"raw": [error], "-": ["-"], "file": ["--json", str(traceback)]}
+    monkeypatch.setattr(sys, "argv", ["explain-error", "--output", str(destination), *args[source]])
+    main()
+    assert capsys.readouterr().out == ""
+    text = destination.read_text(encoding="utf-8")
+    assert "café" in text and text.endswith("\n")
+    assert json.loads(text)["matched_error"] == error
+
+
+@pytest.mark.parametrize("prefix", [[], ["run"]])
+@pytest.mark.parametrize("status", [0, 7])
+def test_script_output(prefix, status, monkeypatch, capsys, tmp_path):
+    from error_translator.cli import main
+
+    script = tmp_path / "script.py"
+    script.write_text(
+        "import sys\nprint(*sys.argv[1:])\n"
+        "print('ZeroDivisionError: division by zero', file=sys.stderr)\n"
+        f"sys.exit({status})\n",
+        encoding="utf-8",
+    )
+    destination = tmp_path / "result.json"
+    args = ["explain-error", "--output", str(destination), *prefix, str(script)]
+    monkeypatch.setattr(sys, "argv", [*args, "--output", "child.txt"])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == status
+    assert capsys.readouterr().out == "--output child.txt\n"
+    if status:
+        result = json.loads(destination.read_text(encoding="utf-8"))
+        assert "ZeroDivisionError" in result["matched_error"]
+    else:
+        assert not destination.exists()
+
+
+@pytest.mark.parametrize("script_input", [False, True])
+def test_output_write_error(script_input, monkeypatch, capsys, tmp_path):
+    from error_translator.cli import main
+
+    args = ["explain-error", "--output", str(tmp_path)]
+    if script_input:
+        script = tmp_path / "fail.py"
+        script.write_text("1 / 0\n", encoding="utf-8")
+        args.extend(["run", str(script)])
+    else:
+        args.append("ZeroDivisionError: division by zero")
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert str(tmp_path) in captured.err
+    assert "Traceback" not in captured.err
+
+
+@pytest.mark.parametrize("interactive", [False, True])
+def test_output_usage_errors(interactive, monkeypatch, capsys, tmp_path):
+    from error_translator.cli import main
+
+    destination = tmp_path / "result.json"
+    args = ["explain-error", "--output"]
+    if interactive:
+        args.extend([str(destination), "interactive"])
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert "--output" in capsys.readouterr().err
+    assert not destination.exists()

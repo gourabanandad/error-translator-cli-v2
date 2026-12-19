@@ -8,6 +8,8 @@ import platform
 import sys
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as get_version
+from pathlib import Path
+from typing import Optional
 
 from rich import box
 from rich.align import Align
@@ -183,6 +185,7 @@ def print_help():
     options_table.add_row("-a, --about", "Show developer, version, and project details.")
     options_table.add_row("-v, --version", "Show the current version.")
     options_table.add_row("--json", "Output response in structured JSON format.")
+    options_table.add_row("--output PATH", "Save one translation as UTF-8 JSON, replacing PATH.")
 
     console.print(
         Panel(
@@ -305,9 +308,18 @@ def print_result(result: dict):
         )
 
 
-def print_result_json(result: dict):
-    """Prints the translated error as a single-line JSON object on stdout."""
-    print(json.dumps(result, ensure_ascii=False))
+def print_result_json(result: dict, output: Optional[Path] = None):
+    """Write a single JSON object to stdout or a UTF-8 file."""
+    payload = json.dumps(result, ensure_ascii=False)
+    if output is None:
+        print(payload)
+        return
+
+    try:
+        output.write_text(payload + "\n", encoding="utf-8")
+    except OSError as exc:
+        print(f"Could not write '{output}': {exc.strerror or exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
 
 
 def print_execution_error(
