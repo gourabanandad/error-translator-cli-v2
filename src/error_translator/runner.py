@@ -5,6 +5,7 @@ Responsible for running target Python scripts and intercepting their output.
 
 import subprocess
 import sys
+from pathlib import Path
 from typing import Optional
 
 from .core import translate_error
@@ -12,7 +13,11 @@ from .ui import print_execution_error, print_result, print_result_json
 
 
 def run_script(
-    script_name: str, script_args: Optional[list] = None, *, as_json: bool = False
+    script_name: str,
+    script_args: Optional[list] = None,
+    *,
+    as_json: bool = False,
+    output: Optional[Path] = None,
 ) -> int:
     """
     Run a target Python script and dynamically intercept/translate traceback output if it fails.
@@ -21,6 +26,7 @@ def run_script(
         script_name (str): The script to run.
         script_args (list, optional): Extra arguments to pass to the script.
         as_json (bool): Whether to output the error translation in JSON format instead of Rich UI.
+        output: Optional destination for the JSON translation if the script fails.
 
     Returns:
         int: The exit code of the script or the runner.
@@ -29,8 +35,6 @@ def run_script(
         script_args = []
 
     try:
-        from pathlib import Path
-
         if not Path(script_name).is_file():
             raise FileNotFoundError()
 
@@ -51,8 +55,8 @@ def run_script(
                 print(result.stdout, end="")
 
             translation = translate_error(result.stderr)
-            if as_json:
-                print_result_json(translation)
+            if as_json or output is not None:
+                print_result_json(translation, output)
             else:
                 print_result(translation)
 

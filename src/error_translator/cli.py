@@ -8,6 +8,7 @@ handles standard input streams, and orchestrates the translation process.
 import argparse
 import os
 import sys
+from functools import partial
 from pathlib import Path
 
 from .core import translate_error
@@ -183,6 +184,9 @@ Examples:
         help="Output the translated error as a JSON object.",
     )
     parser.add_argument(
+        "--output", type=Path, metavar="PATH", help="Save the translation as UTF-8 JSON."
+    )
+    parser.add_argument(
         "--no-color",
         action="store_true",
         help="Disable colored output (useful for CI/CD pipelines).",
@@ -225,19 +229,23 @@ Examples:
         sys.exit(1)
 
     # Check for first run before executing commands
-    check_first_run(getattr(parsed_args, "as_json", False))
+    output = parsed_args.output
+    as_json = parsed_args.as_json or output is not None
+    check_first_run(as_json)
 
     # Choose output strategy
-    emit = print_result_json if parsed_args.as_json else print_result
+    emit = partial(print_result_json, output=output) if as_json else print_result
 
     if parsed_args.args:
         # Detect the "run <script.py>" sub-command
         if parsed_args.args[0] == "run" and len(parsed_args.args) > 1:
             script_name = parsed_args.args[1]
             script_args = parsed_args.args[2:]
-            sys.exit(run_script(script_name, script_args, as_json=parsed_args.as_json))
+            sys.exit(run_script(script_name, script_args, as_json=as_json, output=output))
         elif parsed_args.args[0] == "interactive":
-            run_interactive_session(as_json=parsed_args.as_json)
+            if output is not None:
+                parser.error("--output cannot be used with interactive mode")
+            run_interactive_session(as_json=as_json)
         elif len(parsed_args.args) == 1 and parsed_args.args[0] == "-":
             error_input = sys.stdin.read()
             if error_input.strip():
@@ -255,7 +263,9 @@ Examples:
             if is_file:
                 if path.suffix == ".py":
                     sys.exit(
-                        run_script(str(path), parsed_args.args[1:], as_json=parsed_args.as_json)
+                        run_script(
+                            str(path), parsed_args.args[1:], as_json=as_json, output=output
+                        )
                     )
                 elif len(parsed_args.args) == 1:
                     try:

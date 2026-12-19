@@ -172,7 +172,7 @@ explain-error interactive
 
 ### 6. Machine-Readable JSON Mode
 
-Append `--json` to any command to receive single-line JSON, ideal for piping into `jq` or feeding CI/CD alert bots:
+Place `--json` before the input or command to receive single-line JSON, ideal for piping into `jq` or feeding CI/CD alert bots:
 
 ```bash
 explain-error --json "KeyError: 'auth_token'"
@@ -196,6 +196,21 @@ Example JSON structure:
 # Extract the actionable fix using jq
 explain-error --json "KeyError: 'auth_token'" | jq -r .fix
 ```
+
+### 7. Save a translation to a file
+
+```bash
+echo "ZeroDivisionError: division by zero" | explain-error --output result.json
+explain-error --output result.json run my_script.py
+```
+
+`--output PATH` writes the same single-line JSON object as `--json` in UTF-8,
+replacing any existing contents. The translation goes only to the file, even
+when both flags are present. A successful script leaves the destination untouched.
+
+Place `--output PATH` before the error text, input file, `-`, `run`, or script
+path. Arguments after the script path go to the script. Interactive mode does
+not support `--output` because a session can produce multiple translations.
 
 ---
 
@@ -238,6 +253,7 @@ Commands & Arguments:
 
 Options:
   --json                Output single-line JSON instead of Rich UI panels.
+  --output PATH         Save one translation as UTF-8 JSON, overwriting the file.
   --no-color            Disable ANSI color formatting (useful for plain-text logs and CI).
   -a, --about           Display environment information and C-extension build status.
   -v, --version         Show package version, Python runtime, and acceleration status.
