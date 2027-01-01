@@ -1,0 +1,19 @@
+{
+    "rules": [
+        {
+            "pattern": "^ReferenceError: ([$\\w]+) is not defined$",
+            "explanation": "JavaScript cannot find '{0}' in the current scope.",
+            "fix": "Check the spelling of '{0}' and declare or import it before use."
+        },
+        {
+            "pattern": "^TypeError: ([$\\w]+(?:\\.[$\\w]+)*) is not a function$",
+            "explanation": "JavaScript tried to call '{0}', but its value is not a function.",
+            "fix": "Check the value of '{0}' before calling it."
+        },
+        {
+            "pattern": "^TypeError: Cannot read properties of undefined \\(reading '([^']+)'\\)$",
+            "explanation": "The object you tried to read '{0}' from is undefined.",
+            "fix": "Check that the object is defined before reading '{0}'."
+        }
+    ]
+}

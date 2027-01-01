@@ -663,3 +663,37 @@ def test_invalid_custom_rules(tmp_path, monkeypatch, contents, detail):
         translate_error("ValueError: invalid")
     assert str(path) in str(error.value)
     assert detail in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("message", "value"),
+    [
+        ("ReferenceError: cart is not defined", "cart"),
+        ("TypeError: cart.map is not a function", "cart.map"),
+        ("TypeError: Cannot read properties of undefined (reading 'total')", "total"),
+    ],
+)
+def test_javascript_errors(message, value):
+    result = translate_error(f'File "wrapper.py", line 1\n{message}')
+    assert value in result["explanation"]
+    assert value in result["fix"]
+    assert result["matched_error"] == message
+    assert result["ast_insight"] is None
+    assert (result["file"], result["line"], result["code"]) == ("Unknown File", "Unknown Line", "")
+
+
+def test_custom_rule_overrides_javascript(monkeypatch, tmp_path):
+    path = tmp_path / "custom.json"
+    rule = {
+        "pattern": "ReferenceError: (.*) is not defined",
+        "explanation": "Missing {0}",
+        "fix": "Import {0}",
+    }
+    path.write_text(json.dumps({"rules": [rule]}))
+    monkeypatch.setenv("ERROR_TRANSLATOR_RULES", str(path))
+    assert translate_error("ReferenceError: cart is not defined")["fix"] == "Import cart"
+
+
+def test_python_type_error_after_javascript_rules():
+    result = translate_error("TypeError: unsupported operand type(s) for +: 'int' and 'str'")
+    assert result["explanation"] == "You are trying to add two incompatible types: a int and a str."

@@ -545,3 +545,20 @@ def test_colored_output_preserved_when_no_color_flag_absent(capsys, monkeypatch)
     main()
 
     assert console.no_color is False
+
+
+def test_node_stack_json(monkeypatch, capsys):
+    import io
+    import json
+
+    from error_translator.cli import main
+
+    header = "TypeError: Cannot read properties of undefined (reading 'total')"
+    stack = f"{header}\n    at checkout (/app/cart.js:8:15)\n    at main (/app/index.js:3:1)\n"
+    monkeypatch.setattr(sys, "argv", ["explain-error", "--json"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO(stack))
+    main()
+    result = json.loads(capsys.readouterr().out)
+    assert result["matched_error"] == header
+    assert "total" in result["explanation"]
+    assert "total" in result["fix"]

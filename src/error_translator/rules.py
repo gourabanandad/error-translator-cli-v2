@@ -25,6 +25,10 @@ def load_rules(path=None):
     with open(json_path, encoding="utf-8") as file:
         data = json.load(file)
 
+    with open(os.path.join(current_dir, "js_rules.json"), encoding="utf-8") as file:
+        javascript_rules = json.load(file)["rules"]
+    data["rules"] = [dict(rule, language="javascript") for rule in javascript_rules] + data["rules"]
+
     if path is None:
         return data
 
