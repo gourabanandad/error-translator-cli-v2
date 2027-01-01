@@ -398,3 +398,26 @@ RecursionError: maximum recursion depth exceeded
 ```
 
 
+## 9. Reading a property of an undefined JavaScript object
+
+Pipe the Node.js stack into the CLI to translate its exception header.
+
+```sh
+explain-error --json <<'STACK'
+TypeError: Cannot read properties of undefined (reading 'total')
+    at checkout (/app/cart.js:8:15)
+    at main (/app/index.js:3:1)
+STACK
+```
+
+```json
+{
+  "explanation": "The object you tried to read 'total' from is undefined.",
+  "fix": "Check that the object is defined before reading 'total'.",
+  "ast_insight": null,
+  "matched_error": "TypeError: Cannot read properties of undefined (reading 'total')",
+  "file": "Unknown File",
+  "line": "Unknown Line",
+  "code": ""
+}
+```

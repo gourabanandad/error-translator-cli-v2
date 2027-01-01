@@ -87,7 +87,7 @@ pythonpath = ["src"]
 addopts = "--cov=error_translator --cov-report=term-missing"
 
 [tool.setuptools.package-data]
-error_translator = ["rules.json", "api/static/*.html", "api/static/*.css"]
+error_translator = ["rules.json", "js_rules.json", "api/static/*.html", "api/static/*.css"]
 
 [tool.ruff]
 line-length = 100

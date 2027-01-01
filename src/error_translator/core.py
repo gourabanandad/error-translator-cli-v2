@@ -50,12 +50,6 @@ def translate_error(traceback_text: str) -> dict:
     # Extract the actual error message
     actual_error_line = extract_error_line(traceback_text)
 
-    # Extract the origin of the error (file name and line number)
-    file_name, line_number = extract_location(traceback_text)
-
-    # Attempt to read the exact line of code that caused the error
-    code_context = extract_code_context(file_name, line_number)
-
     # Rule Matching Engine (C Extension with Python Fallback)
     match = None
     rule = None
@@ -64,21 +58,18 @@ def translate_error(traceback_text: str) -> dict:
         result = match_loop(actual_error_line, rules)
         if result:
             match, rule = result
-    else:
-        # Fallback to standard Python regex loop
-        # for pattern, r in rules:
-        #     m = pattern.search(actual_error_line)
-        #     if m:
-        #         match, rule = m, r
-        #         break
-        pass
-
     if not match:
         for pattern, r in rules:
             m = pattern.search(actual_error_line)
             if m:
                 match, rule = m, r
                 break
+
+    if rule and rule.get("language") == "javascript":
+        file_name, line_number, code_context = "Unknown File", "Unknown Line", ""
+    else:
+        file_name, line_number = extract_location(traceback_text)
+        code_context = extract_code_context(file_name, line_number)
 
     # If we found a matching rule, format the explanation and fix
     if match and rule:
